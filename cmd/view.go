@@ -117,6 +117,7 @@ func redactCluster(cluster *clientcmdapi.Cluster) *clientcmdapi.Cluster {
 		TLSServerName:         cluster.TLSServerName,
 		InsecureSkipTLSVerify: cluster.InsecureSkipTLSVerify,
 		DisableCompression:    cluster.DisableCompression,
+		MinConnectionPoolSize: cluster.MinConnectionPoolSize,
 		ProxyURL:              redactProxyURL(cluster.ProxyURL),
 	}
 }

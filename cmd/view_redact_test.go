@@ -79,6 +79,7 @@ func TestRedactCluster_LeaksNothingOutsideTheAllowlist(t *testing.T) {
 		TLSServerName:            "example.com",
 		InsecureSkipTLSVerify:    true,
 		DisableCompression:       true,
+		MinConnectionPoolSize:    4,
 		CertificateAuthority:     secretMarker + "-ca-path",
 		CertificateAuthorityData: []byte(secretMarker + "-ca-data"),
 		ProxyURL:                 "socks5://svc:" + secretMarker + "@bastion:1080",
@@ -89,6 +90,7 @@ func TestRedactCluster_LeaksNothingOutsideTheAllowlist(t *testing.T) {
 	assert.Equal(t, "example.com", redacted.TLSServerName)
 	assert.True(t, redacted.InsecureSkipTLSVerify)
 	assert.True(t, redacted.DisableCompression)
+	assert.Equal(t, int32(4), redacted.MinConnectionPoolSize)
 
 	kubeconfig := clientcmdapi.NewConfig()
 	kubeconfig.Clusters["c"] = redacted
@@ -103,7 +105,7 @@ func TestRedactCluster_LeaksNothingOutsideTheAllowlist(t *testing.T) {
 func TestRedactionAllowlist_MatchesTheUpstreamStructs(t *testing.T) {
 	assert.Equal(t, 16, reflect.TypeFor[clientcmdapi.AuthInfo]().NumField(),
 		"clientcmdapi.AuthInfo changed, review redactAuthInfo before updating this count")
-	assert.Equal(t, 9, reflect.TypeFor[clientcmdapi.Cluster]().NumField(),
+	assert.Equal(t, 10, reflect.TypeFor[clientcmdapi.Cluster]().NumField(),
 		"clientcmdapi.Cluster changed, review redactCluster before updating this count")
 }
 
