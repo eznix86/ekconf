@@ -21,6 +21,8 @@ import (
 
 var execNoShell bool
 
+var errNoneExec = errors.New("context 'none' points to no cluster, run 'ekconf use <name>' or 'ekconf exec <name> -- <cmd>'")
+
 var cleanupSignals = []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT}
 
 type execRequest struct {
@@ -85,7 +87,9 @@ On Linux the temp file is written to /dev/shm (RAM-backed tmpfs). On macOS
 (on disk, not RAM-backed) with 0600 permissions inside a 0700 directory.
 
 If no context name is given, the active context from config.yaml is used.
-Use -- to separate the context name from the command.
+Use -- to separate the context name from the command. When -- comes first,
+everything after it is the command. The built-in context
+"none" points to no cluster, so exec refuses to run anything on it.
 
 The command name runs through your interactive shell so aliases and functions
 resolve. Its arguments are quoted, so a value containing shell metacharacters
@@ -95,7 +99,7 @@ interpreted as shell syntax.`,
   ekconf exec staging -- kubectl get pods
   ekconf exec --no-shell -- sh -c "echo $KUBECONFIG"`,
 	Args:              validateExecArgs,
-	ValidArgsFunction: completeContext,
+	ValidArgsFunction: completeExecContext,
 	RunE: func(cmd *cobra.Command, args []string) (retErr error) {
 		cfg, err := config.Load()
 		if err != nil {
@@ -168,11 +172,11 @@ interpreted as shell syntax.`,
 
 func parseExecRequest(cmd *cobra.Command, cfg *config.Config, args []string) (execRequest, error) {
 	dash := cmd.Flags().ArgsLenAtDash()
+	if dash != 0 && args[0] == config.NoneContext {
+		return execRequest{}, errNoneExec
+	}
 	if dash == 1 {
 		if !cfg.ContextExists(args[0]) {
-			if cfg.Current == "" {
-				return execRequest{}, fmt.Errorf("no active context set and no context name provided")
-			}
 			return execRequest{}, fmt.Errorf("unknown context: %s", args[0])
 		}
 		return execRequest{contextName: args[0], commandArgs: args[1:]}, nil
@@ -180,7 +184,7 @@ func parseExecRequest(cmd *cobra.Command, cfg *config.Config, args []string) (ex
 
 	commandArgs := args
 	contextName := ""
-	if len(args) >= 1 && cfg.ContextExists(args[0]) {
+	if dash == -1 && cfg.ContextExists(args[0]) {
 		contextName = args[0]
 		commandArgs = args[1:]
 	}
@@ -188,8 +192,8 @@ func parseExecRequest(cmd *cobra.Command, cfg *config.Config, args []string) (ex
 		return execRequest{}, fmt.Errorf("no command specified, use: ekconf exec [<name>] -- <cmd>")
 	}
 	if contextName == "" {
-		if cfg.Current == "" {
-			return execRequest{}, fmt.Errorf("no active context set and no context name provided")
+		if cfg.IsNone() {
+			return execRequest{}, errNoneExec
 		}
 		contextName = cfg.Current
 	}
@@ -371,13 +375,13 @@ func validateExecArgs(cmd *cobra.Command, args []string) error {
 	if dash > 1 {
 		return fmt.Errorf("exec accepts at most one context before --")
 	}
+	if args[0] == config.NoneContext {
+		return nil
+	}
 
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
-	}
-	if cfg.Current == "" && len(cfg.Contexts) == 0 {
-		return nil
 	}
 	if !cfg.ContextExists(args[0]) {
 		return fmt.Errorf("unknown context: %s", args[0])
@@ -386,6 +390,11 @@ func validateExecArgs(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("no command specified, use: ekconf exec [<name>] -- <cmd>")
 	}
 	return nil
+}
+
+func completeExecContext(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	names, directive := completeContext(cmd, args, toComplete)
+	return withoutNone(names), directive
 }
 
 func init() {

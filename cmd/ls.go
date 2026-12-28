@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -31,6 +32,7 @@ var lsCmd = &cobra.Command{
 	Aliases: []string{"list"},
 	Short:   "List all contexts",
 	Long: `List all contexts stored in the encrypted kubeconfig. The active context is marked with *.
+The built-in context "none" points to no cluster and is always listed first.
 
 The EXPIRES column shows when the context's client certificate expires, in
 local time, with the remaining lifetime in parentheses. Expired dates are
@@ -44,11 +46,6 @@ context has a value for them.`,
 			return fmt.Errorf("load config: %w", err)
 		}
 
-		if len(cfg.Contexts) == 0 {
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), "No contexts found")
-			return err
-		}
-
 		for _, line := range renderContextTable(buildContextRows(cfg, time.Now())) {
 			if _, err := fmt.Fprintln(cmd.OutOrStdout(), line); err != nil {
 				return err
@@ -60,13 +57,14 @@ context has a value for them.`,
 }
 
 func buildContextRows(cfg *config.Config, now time.Time) []contextRow {
-	rows := make([]contextRow, 0, len(cfg.Contexts))
+	rows := make([]contextRow, 0, len(cfg.Contexts)+1)
+	rows = append(rows, noneRow(cfg))
 
 	for _, name := range sortedContextNames(cfg) {
 		entry := cfg.Contexts[name]
 
 		row := contextRow{mark: " ", name: name}
-		if name == cfg.Current {
+		if name == cfg.Current && !cfg.IsNone() {
 			row.mark = "*"
 		}
 		if entry.Namespace != config.DefaultNamespace {
@@ -78,6 +76,14 @@ func buildContextRows(cfg *config.Config, now time.Time) []contextRow {
 	}
 
 	return rows
+}
+
+func noneRow(cfg *config.Config) contextRow {
+	row := contextRow{mark: " ", name: config.NoneContext}
+	if cfg.IsNone() {
+		row.mark = "*"
+	}
+	return row
 }
 
 func expiryCell(entry config.ContextEntry, now time.Time) (string, bool) {
@@ -164,6 +170,12 @@ func sortedContextNames(cfg *config.Config) []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+func withoutNone(names []string) []string {
+	return slices.DeleteFunc(names, func(name string) bool {
+		return name == config.NoneContext
+	})
 }
 
 func init() {

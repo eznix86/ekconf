@@ -233,11 +233,12 @@ func TestLS_ShowsExpiryColumn(t *testing.T) {
 	require.NoError(t, executeCommand("ls"))
 
 	lines := strings.Split(strings.TrimRight(output(), "\n"), "\n")
-	require.Len(t, lines, 4)
+	require.Len(t, lines, 5)
 	assert.Equal(t, "  NAME        NAMESPACE   EXPIRES", lines[0])
-	assert.Equal(t, "* prod        production  "+expired.Local().Format(expiryDateFormat)+" (expired)", lines[1])
-	assert.Equal(t, "  staging     staging     "+valid.Local().Format(expiryDateFormat)+" (in 29d)", lines[2])
-	assert.Equal(t, "  token-only", lines[3])
+	assert.Equal(t, "  none", lines[1])
+	assert.Equal(t, "* prod        production  "+expired.Local().Format(expiryDateFormat)+" (expired)", lines[2])
+	assert.Equal(t, "  staging     staging     "+valid.Local().Format(expiryDateFormat)+" (in 29d)", lines[3])
+	assert.Equal(t, "  token-only", lines[4])
 }
 
 func TestRenderContextTable_DropsEmptyColumns(t *testing.T) {

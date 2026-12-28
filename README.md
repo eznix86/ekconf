@@ -100,6 +100,9 @@ ekconf ls
 # Set the active context
 ekconf use my-cluster
 
+# Point to no cluster
+ekconf use none
+
 # Set default namespace
 ekconf ns my-namespace
 
@@ -110,6 +113,23 @@ ekconf exec -- kubectl get pods
 ekconf exec staging -- kubectl get pods
 ```
 
+### The `none` context
+
+`none` is a built-in context that points to no cluster. It is the default when
+no other context is active, for example on a fresh install or after you remove
+the active context.
+
+`ekconf exec` refuses to run a command on `none`, and `ekconf ns` cannot set a
+namespace on it. Name a context to run one command without leaving `none`:
+
+```sh
+ekconf exec staging -- kubectl get pods
+```
+
+The name `none` is reserved, so `add`, `import` and `rename` do not accept it. If
+you already have a context with that name, rename it with
+`ekconf rename none <new>`.
+
 ### Certificate expiry
 
 `ekconf ls` shows the client certificate expiry in an EXPIRES column. Expired
@@ -118,6 +138,7 @@ dates are printed in yellow:
 ```
 $ ekconf ls
   NAME          NAMESPACE    EXPIRES
+  none
   demo                       2027-09-10 (in 1y)
 * prod          production   2025-03-01 (expired)
   soon          kube-system  2026-09-18 (in 9d)

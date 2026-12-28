@@ -138,7 +138,8 @@ func writeTestConfigEnc(t *testing.T) {
 }
 
 func executeCommand(args ...string) error {
-	_ = execCmd.Flags().Parse(nil)
+	execCmd.ResetFlags()
+	execCmd.Flags().BoolVar(&execNoShell, "no-shell", false, "Run command directly without shell")
 	rootCmd.SetArgs(args)
 	defer rootCmd.SetArgs(nil)
 	return rootCmd.Execute()
@@ -236,18 +237,6 @@ func TestResolvePassword_PasswordFlag(t *testing.T) {
 	assert.Equal(t, "test-pass", string(pw))
 }
 
-func TestLS_NoContexts(t *testing.T) {
-	setupTestHome(t)
-	writeTestConfigYAML(t, "keychain: false\ncurrent: \"\"\ncontexts: {}\n")
-
-	output := captureOutput(t)
-
-	err := executeCommand("ls")
-	require.NoError(t, err)
-
-	assert.Contains(t, output(), "No contexts found")
-}
-
 func TestLS_WithContexts(t *testing.T) {
 	setupTestHome(t)
 	writeTestConfigYAML(t, "keychain: false\ncurrent: prod\ncontexts:\n  prod:\n    namespace: production\n  staging:\n    namespace: staging\n")
@@ -263,10 +252,11 @@ func TestLS_WithContexts(t *testing.T) {
 	assert.Contains(t, got, "* prod")
 	// contexts should be in alphabetical order, under a header row
 	lines := strings.Split(strings.TrimRight(got, "\n"), "\n")
-	require.Len(t, lines, 3)
+	require.Len(t, lines, 4)
 	assert.Equal(t, "  NAME     NAMESPACE", lines[0])
-	assert.Equal(t, "* prod     production", lines[1])
-	assert.Equal(t, "  staging  staging", lines[2])
+	assert.Equal(t, "  none", lines[1])
+	assert.Equal(t, "* prod     production", lines[2])
+	assert.Equal(t, "  staging  staging", lines[3])
 }
 
 func TestUse_Success(t *testing.T) {
@@ -308,7 +298,7 @@ func TestNS_NoActiveContext(t *testing.T) {
 
 	err := executeCommand("ns", "default")
 	require.Error(t, err)
-	assert.ErrorContains(t, err, "no active context set")
+	assert.ErrorContains(t, err, "context 'none' has no namespace")
 }
 
 func TestMergeKubeconfigContexts_PrefixesClusterAndAuthInfoNames(t *testing.T) {
@@ -769,7 +759,7 @@ func TestExec_NoActiveContext(t *testing.T) {
 
 	err := executeCommand("exec", "echo", "hi")
 	require.Error(t, err)
-	assert.ErrorContains(t, err, "no active context set")
+	assert.ErrorContains(t, err, "context 'none' points to no cluster")
 }
 
 func TestExec_PreservesChildExitCode(t *testing.T) {

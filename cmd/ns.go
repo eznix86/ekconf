@@ -10,7 +10,7 @@ import (
 var nsCmd = &cobra.Command{
 	Use:   "ns <namespace>",
 	Short: "Set default namespace on the active context",
-	Long:  `Set the default namespace for the active context. This is stored in config.yaml and used by ekconf exec.`,
+	Long:  `Set the default namespace for the active context. This is stored in config.yaml and used by ekconf exec. The built-in context "none" has no namespace.`,
 	Example: `  ekconf ns default
   ekconf ns kube-system`,
 	Args: cobra.ExactArgs(1),
@@ -22,8 +22,8 @@ var nsCmd = &cobra.Command{
 			return fmt.Errorf("load config: %w", err)
 		}
 
-		if cfg.Current == "" {
-			return fmt.Errorf("no active context set, use 'ekconf use <name>' first")
+		if cfg.IsNone() {
+			return fmt.Errorf("context 'none' has no namespace, run 'ekconf use <name>' first")
 		}
 
 		if err := config.SetNamespace(cfg.Current, namespace); err != nil {

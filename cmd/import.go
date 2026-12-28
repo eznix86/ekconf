@@ -76,7 +76,7 @@ with named contexts, because that would delete the contexts you did not import.`
 
 		renames, err := planAddRenames(cfg, selected, "")
 		if err != nil {
-			return err
+			return withReservedNameHint(err, false)
 		}
 
 		mergeKubeconfigContexts(cfg, existingKubeconfig, selected, renames)

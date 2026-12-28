@@ -14,6 +14,7 @@ const (
 	ConfigFileName          = "config.yaml"
 	EncryptedConfigFileName = "config.enc"
 	DefaultNamespace        = "default"
+	NoneContext             = "none"
 	tempConfigPattern       = ".ekube-config-*"
 )
 
@@ -186,6 +187,10 @@ func RemoveContext(name string) error {
 		cfg.Current = ""
 	}
 	return Save(cfg)
+}
+
+func (c *Config) IsNone() bool {
+	return c.Current == "" || c.Current == NoneContext
 }
 
 func (c *Config) ContextExists(name string) bool {
