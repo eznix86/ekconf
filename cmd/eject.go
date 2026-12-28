@@ -61,8 +61,9 @@ A confirmation prompt is shown unless --force is passed.`,
 						ctx.Namespace = entry.Namespace
 					}
 				}
-				if cfg.Current != "" {
-					kubeconfig.CurrentContext = cfg.Current
+				kubeconfig.CurrentContext = cfg.Current
+				if cfg.IsNone() {
+					kubeconfig.CurrentContext = ""
 				}
 			}
 		} else {

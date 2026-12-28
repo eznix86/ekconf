@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -14,6 +15,8 @@ import (
 
 var addName string
 
+var errReservedName = fmt.Errorf("context name '%s' is reserved", config.NoneContext)
+
 type contextRename struct{ src, dst string }
 
 var addCmd = &cobra.Command{
@@ -23,7 +26,7 @@ var addCmd = &cobra.Command{
 
 If the kubeconfig contains multiple contexts, all are merged. Use -n to
 rename a single-context file on import. If a context name already exists,
-the command prompts for confirmation.`,
+the command prompts for confirmation. The name "none" is reserved.`,
 	Example: `  ekconf add ~/.kube/config
   ekconf add staging.yaml -n staging
   pass show ekube | ekconf add --password-stdin prod.yaml`,
@@ -58,7 +61,7 @@ the command prompts for confirmation.`,
 
 		renames, err := planAddRenames(cfg, kubeconfig, addName)
 		if err != nil {
-			return err
+			return withReservedNameHint(err, len(kubeconfig.Contexts) == 1)
 		}
 
 		mergeKubeconfigContexts(cfg, existingKubeconfig, kubeconfig, renames)
@@ -148,6 +151,9 @@ func planAddRenames(
 	}
 
 	for _, r := range renames {
+		if r.dst == config.NoneContext {
+			return nil, errReservedName
+		}
 		if cfg.ContextExists(r.dst) || hasUsedName(usedNames, r.dst) {
 			return nil, fmt.Errorf("context '%s' already exists, use -n to rename or choose a different name", r.dst)
 		}
@@ -155,6 +161,16 @@ func planAddRenames(
 	}
 
 	return renames, nil
+}
+
+func withReservedNameHint(err error, canUseNameFlag bool) error {
+	if !errors.Is(err, errReservedName) {
+		return err
+	}
+	if canUseNameFlag {
+		return fmt.Errorf("%w, use -n to choose a different name", err)
+	}
+	return fmt.Errorf("%w, rename the context in the source file", err)
 }
 
 func mergeKubeconfigContexts(

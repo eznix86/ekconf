@@ -93,8 +93,13 @@ func listConfig(cmd *cobra.Command) error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
+	current := cfg.Current
+	if cfg.IsNone() {
+		current = config.NoneContext
+	}
+
 	yamlColorize := cfg.YAML != nil && cfg.YAML.Colorize
-	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "keychain: %t\nyaml.colorize: %t\ncurrent: %s\ncontexts: %d\n", cfg.Keychain, yamlColorize, cfg.Current, len(cfg.Contexts)); err != nil {
+	if _, err := fmt.Fprintf(cmd.OutOrStdout(), "keychain: %t\nyaml.colorize: %t\ncurrent: %s\ncontexts: %d\n", cfg.Keychain, yamlColorize, current, len(cfg.Contexts)); err != nil {
 		return err
 	}
 

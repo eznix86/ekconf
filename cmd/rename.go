@@ -17,7 +17,8 @@ var renameCmd = &cobra.Command{
 
 Clusters and auth infos owned by the context are renamed alongside it.
 Entries shared with another context are left untouched. If the renamed
-context is active, it stays active under its new name.`,
+context is active, it stays active under its new name. The new name cannot be
+"none", which is reserved.`,
 	Example: `  ekconf rename staging preprod
   pass show ekube | ekconf rename --password-stdin prod production`,
 	Args:              cobra.ExactArgs(2),
@@ -69,6 +70,9 @@ func validateRenameTarget(oldName, newName string) error {
 	if strings.Contains(newName, "/") {
 		return fmt.Errorf("new context name must not contain '/'")
 	}
+	if newName == config.NoneContext {
+		return errReservedName
+	}
 	return nil
 }
 
@@ -98,7 +102,10 @@ func renameContext(cfg *config.Config, kubeconfig *clientcmdapi.Config, oldName,
 	entry := cfg.Contexts[oldName]
 	delete(cfg.Contexts, oldName)
 	cfg.Contexts[newName] = entry
-	if cfg.Current == oldName {
+	switch {
+	case cfg.IsNone():
+		cfg.Current = ""
+	case cfg.Current == oldName:
 		cfg.Current = newName
 	}
 
